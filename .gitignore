@@ -1,0 +1,27 @@
+# Fichiers produits par la compilation (GNAT)
+*.o
+*.ali
+*.bexch
+*.stderr
+*.stdout
+b__*
+obj/
+auto.cgpr
+gpr_*
+
+# Exécutables
+evaluer_alea_lca
+evaluer_alea_th
+exemple_alea
+exemple_unbounded_string
+scenario_lca
+scenario_th
+sujet_lca
+sujet_th
+tester_lca
+tester_th
+
+# Fichiers d'évaluation (ne pas publier)
+*_evaluation_automatique.txt
+*_18_11_14.csv
+ALire_Absolument.txt

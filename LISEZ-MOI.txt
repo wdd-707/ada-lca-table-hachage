@@ -1,0 +1,202 @@
+% Compte-rendu minimal du mini-projet SDA : LCA et TH
+% Auteur : Bouanza Abdelwadoud
+
+
+
+**Consigne :** Vous devez écrire vos réponse à la place des ... en laissant
+une ligne vide avant et deux après votre réponse.
+
+**Remarque :** Ce document utilise le langage Markdown. On peut en engendrer
+une version PDF en faisant par exemple :
+
+~~~
+pandoc --toc -N -o LISEZ-MOI.pdf LISEZ-MOI.txt
+~~~
+
+
+# Exercice 1
+
+
+## Question 1.4
+
+**Indiquer les inconvénients/avantages d'une implantation par listes chaînées
+d'une SDA.**
+
+On note n le nombre de couples enregistrés dans la LCA.
+
+| Opération                         | Coût                        |
+|-----------------------------------|-----------------------------|
+| Initialiser, Est_Vide             | O(1)                        |
+| Taille                            | O(n)                        |
+| Cle_Presente, La_Valeur           | O(n)                        |
+| Enregistrer (itératif / récursif) | O(n)                        |
+| Supprimer (itératif / récursif)   | O(n)                        |
+| Detruire, Afficher_Debug          | O(n)                        |
+| Faire_Pour_Chaque                 | O(n) × coût de Traiter      |
+
+Les versions récursives ont le même coût en temps que les versions
+itératives mais consomment en plus O(n) en mémoire (pile d'appels) :
+elles peuvent provoquer un débordement de pile sur une très longue liste.
+
+Avantages :
+
+* la taille est dynamique : la mémoire utilisée est proportionnelle au
+  nombre de couples, sans capacité à fixer à l'avance ;
+* l'insertion et la suppression ne déplacent aucun élément : il suffit de
+  modifier un pointeur une fois la bonne cellule trouvée ;
+* l'implantation est simple et ne demande aucune hypothèse sur les clés
+  (seule l'égalité est utilisée, pas d'ordre ni de fonction de hachage).
+
+Inconvénients :
+
+* pas d'accès direct : toute recherche (Cle_Presente, La_Valeur,
+  Enregistrer, Supprimer) parcourt la liste, d'où un coût linéaire ;
+* Taille est aussi linéaire car elle n'est pas mémorisée ;
+* chaque cellule contient un pointeur en plus de la clé et de la valeur,
+  et les cellules sont dispersées en mémoire (mauvaise localité) ;
+* il faut libérer explicitement chaque cellule (Detruire, Supprimer) pour
+  éviter les fuites de mémoire.
+
+
+# Évaluation expérimentale.
+
+## Performance comparée de LCA et TH
+
+Indiquer ici les résultats obtenus.
+
+**Analyse théorique.**  Pour chaque tirage, les deux programmes appellent
+Cle_Presente, puis La_Valeur (si le nombre a déjà été tiré) et Enregistrer :
+environ trois recherches par tirage.  Le nombre de clés dans la SDA est au
+plus k = min(Borne, Taille).
+
+* LCA : chaque recherche parcourt jusqu'à k cellules.  Le coût total est
+  en O(Taille × min(Borne, Taille)).
+* TH (1000 cases, hachage identité) : les nombres 1..Borne se répartissent
+  uniformément dans les 1000 cases, soit environ Borne / 1000 cellules par
+  case.  Le coût total est en O(Taille × (1 + Borne / 1000)), plus O(1000)
+  pour parcourir la table (Initialiser, Faire_Pour_Chaque, Detruire).
+
+On s'attend donc à :
+
+* Borne = 10 ou 100 : temps comparables (listes très courtes dans les deux
+  cas, la TH paie juste le parcours de ses 1000 cases) ;
+* Borne = 1000 : la TH a au plus 1 clé par case, l'accès est en O(1) ; la
+  LCA parcourt jusqu'à 1000 cellules, soit un gain d'environ 500 en moyenne ;
+* Borne = 10000 et 100000 : la TH a 10 ou 100 clés par case et reste
+  environ 1000 fois plus rapide que la LCA, qui devient inutilisable pour
+  les grandes tailles (Borne = 100000 et Taille = 10^7 représentent de
+  l'ordre de 10^12 comparaisons pour la LCA).
+
+**Mesures.**  Le script `mesurer.sh` lance les deux programmes pour
+Borne = 10, 100, 1000, 10000, 100000 et Taille = 10 à 10^7 et affiche le
+temps utilisateur de chaque exécution (avec une limite de 120 s par défaut).
+
+~~~
+gprbuild -P pr02.gpr
+./mesurer.sh
+~~~
+
+Résultats sur une machine Linux de l'N7 (temps utilisateur en secondes) :
+
+| Borne  | Taille  | LCA | TH  |
+|--------|---------|-----|-----|
+| 10     | 10^7    | ... | ... |
+| 100    | 10^7    | ... | ... |
+| 1000   | 10^7    | ... | ... |
+| 10000  | 10^6    | ... | ... |
+| 10000  | 10^7    | ... | ... |
+| 100000 | 10^6    | ... | ... |
+| 100000 | 10^7    | ... | ... |
+
+(À compléter avec la sortie de `mesurer.sh`.)
+
+
+## Qualité du générateur aléatoire
+
+Indiquer les conclusions quant à la qualité du générateur aléatoire.
+
+Avec un générateur parfait, la fréquence de chaque nombre suit une loi
+binomiale de moyenne m = Taille / Borne et d'écart-type environ racine(m).
+Les fréquences minimale et maximale s'écartent donc naturellement de la
+moyenne d'environ racine(2 ln Borne) écarts-types.  Pour Borne = 1000 et
+Taille = 10^7 : m = 10000, écart-type ≈ 100, d'où Min ≈ 9630 et
+Max ≈ 10370.  L'exemple du sujet (Min = 9674, Max = 10376) est exactement
+dans ces valeurs.
+
+Pour juger le générateur, il faut regarder l'écart relatif
+(Max - Min) / m, qui doit tendre vers 0 quand Taille augmente (il diminue
+comme 1 / racine(m)) :
+
+* si Taille < Borne, certains nombres ne sont jamais tirés : Min = 0, ce
+  qui est normal et ne dit rien sur le générateur ;
+* si Taille est grand devant Borne (au moins 100 tirages par nombre en
+  moyenne), Min et Max se resserrent autour de m.
+
+Conclusion : le générateur est de bonne qualité si, pour Taille grand devant
+Borne, l'écart relatif (Max - Min) / m diminue avec Taille et reste du même
+ordre que 2 × racine(2 ln Borne) / racine(m), sans nombre systématiquement
+favorisé.  On le vérifie en lançant par exemple evaluer_alea_th avec
+Borne = 1000 et Taille = 10^5, 10^6 puis 10^7 : (Max - Min) / m doit passer
+d'environ 0,75 à 0,24 puis 0,075 (division par racine(10) à chaque fois).
+
+
+# Principales difficultés rencontrées
+
+Indiquer ici les principales difficultés rencontrées lors de la réalisation de
+ce projet et comment elles ont été surmontées ou contournéeS.
+
+* **Respecter les règles d'écriture** (pas de return ou de exit dans une
+  boucle, pas de if sans else, pas d'initialisation à la déclaration) : les
+  recherches s'écrivent avec une boucle `while Curseur /= null and then
+  Curseur.all.Cle /= Cle`, le test qui suit la boucle indiquant si la clé a
+  été trouvée.
+* **Supprimer_Iteratif** : la suppression de la première cellule est un cas
+  particulier (il faut modifier Sda), et la boucle doit s'arrêter sur la
+  cellule qui précède celle à supprimer.
+* **Faire_Pour_Chaque** : le traitement doit continuer quand Traiter lève une
+  exception.  Un sous-programme local Traiter_Protege récupère l'exception
+  pour un couple et la boucle passe au suivant.
+* **Ordre d'affichage** : pour obtenir `-->["un" : 1]-->["deux" : 2]--E`
+  dans l'ordre des insertions, Enregistrer ajoute les nouvelles clés en fin
+  de liste (dans les versions itérative et récursive).
+* **Robustesse de evaluer_alea** : les arguments sont convertis par une
+  procédure qui récupère Constraint_Error, puis Borne et Taille sont
+  vérifiés (> 1) dans le programme principal avant d'appeler
+  Calculer_Statistiques, avec un message d'erreur précis.
+* **Fuites mémoire** : chaque programme détruit ses SDA ; on le vérifie avec
+  `valgrind --leak-check=full ./scenario_lca` (idem pour les autres
+  programmes).
+
+
+# Informations complémentaires
+
+Indiquer ici les informations qui pourraient aider à la compréhension du
+travail réalisé.
+
+Cette partie peut être vide.
+
+* Le module TH réutilise le module LCA : chaque case de la table est une LCA
+  (instanciée dans la partie privée de th.ads).  Les opérations de TH
+  calculent l'indice de la case (Hachage (Cle) mod Capacite) puis délèguent
+  à la LCA de cette case.
+* Est_Vide de TH s'arrête dès qu'une case non vide est trouvée (boucle while).
+* Dans evaluer_alea, Min vaut 0 dès qu'un nombre de 1..Borne n'a jamais été
+  tiré (la SDA contient alors moins de Borne clés).
+* Les deux programmes evaluer_alea_lca.adb et evaluer_alea_th.adb sont
+  identiques à la SDA près (instanciation et fonction de hachage).
+* tester_th.adb lance tous les tests sur deux tables : clés chaînes avec
+  11 cases, et clés entières avec 3 cases où toutes les clés sont en
+  collision dans la même case.
+
+
+# Bilan personnel
+
+Quel bilan personnel tirez-vous de ce mini-projet ?
+
+Ce mini-projet a permis de mettre en pratique l'implémentation de deux
+structures de données et a renforcé ma compréhension des concepts de
+généricité : le module TH est construit directement à partir du module LCA.
+Ce travail a également souligné l'importance cruciale du choix de la
+structure de données en fonction des exigences de performance d'une
+application : la table de hachage rend utilisable un programme qui serait
+beaucoup trop lent avec une simple liste chaînée.

@@ -1,0 +1,96 @@
+% Questions suite à la réalisation du mini-projet SDA : LCA et TH
+% Auteur : BOUANZA Abdelwadoud
+
+
+**Consigne :** Vous devez écrire vos réponses à la place des ... en laissant
+une ligne vide avant votre réponse et deux après.
+
+
+1. Expliquez de façon détaillée et précise votre méthode de travail pour
+la réalisation de ce mini-projet : implantation, tests, validation et
+dépôt sur gitlab. Etayez votre explication avec des exemples précis.
+Indiquez si cette méthode respecte les exigences du sujet.
+
+Les sous-programmes sont traités un par un, dans l'ordre des opérations
+d'une SDA, en suivant toujours le même cycle :
+
+1. **Spécification** : le sous-programme est déjà spécifié dans lca.ads
+   (pour th.ads, on reprend la même spécification avec ses contrats).
+2. **Scénario** : on ajoute dans scenario_lca.adb un ou deux appels au
+   sous-programme suivis de pragma Assert qui vérifient le résultat attendu.
+   Exemple pour Enregistrer : après `Enregistrer_Iteratif (Sda, +"un", 1)`,
+   on vérifie `Taille (Sda) = 1`, `Cle_Presente (Sda, +"un")` et
+   `La_Valeur (Sda, +"un") = 1`, puis on enregistre une clé déjà présente
+   et on vérifie que la taille ne change pas et que la valeur est remplacée.
+3. **Implantation** dans lca.adb.
+4. **Validation** : compilation sans avertissement (`gprbuild -P pr02.gpr`,
+   options -gnatwa -gnata), exécution du scénario (aucune assertion ni
+   contrat violé) et `valgrind --leak-check=full ./scenario_lca` sans
+   erreur ni fuite.
+5. **Dépôt** : `git commit` avec un message qui se lit « cette validation
+   permet de ... » (« Définir T_LCA », « Définir Initialiser »,
+   « Définir Est_Vide », ...), puis `git push`.
+
+Une fois tous les sous-programmes écrits, on lance tester_lca (fourni) et
+sujet_lca, puis on suit la même démarche pour la TH (scenario_th, tester_th,
+sujet_th) et enfin pour evaluer_alea_lca et evaluer_alea_th.
+
+Cette méthode respecte les exigences du sujet : un commit par étape validée
+(sous-programme implanté, utilisé dans le scénario, compilé, exécuté et
+vérifié avec valgrind), dans l'ordre imposé des opérations.
+
+
+2. Pour le sous-programme Supprimer_Iteratif, expliquez de façon
+détaillée et précise votre démarche : solution informelle, choix
+algorithmiques, cas particuliers, tests.
+
+**Solution informelle.**  Pour supprimer une cellule d'une liste simplement
+chaînée, il faut modifier le pointeur qui la désigne : soit Sda si c'est la
+première cellule, soit le champ Suivant de la cellule précédente.  On
+cherche donc la cellule qui précède celle de la clé, on la raccroche à la
+cellule d'après, puis on libère la cellule supprimée.
+
+**Algorithme.**
+
+* Si Sda est vide : lever Cle_Absente_Error.
+* Sinon, si la première cellule contient Cle : mémoriser cette cellule
+  dans A_Detruire, faire Sda := Sda.all.Suivant, libérer A_Detruire.
+* Sinon : Precedent := Sda, puis avancer tant que
+  `Precedent.all.Suivant /= null and then Precedent.all.Suivant.all.Cle /= Cle`.
+  En sortie de boucle, si Precedent.all.Suivant = null, la clé est absente
+  et on lève Cle_Absente_Error ; sinon on mémorise la cellule à supprimer,
+  on fait Precedent.all.Suivant := A_Detruire.all.Suivant et on libère
+  A_Detruire.
+
+**Choix algorithmiques.**
+
+* La boucle `while` avec `and then` évite tout return ou exit dans la boucle
+  et n'accède jamais à une cellule null (évaluation en court-circuit).
+* Un seul parcours : on s'arrête sur la cellule précédente au lieu de
+  chercher la cellule puis de reparcourir la liste pour trouver la
+  précédente.
+* La cellule est libérée avec Free (instance de Ada.Unchecked_Deallocation)
+  pour ne pas avoir de fuite de mémoire.
+
+**Cas particuliers.**  Liste vide, clé en première position, clé en
+dernière position, clé au milieu, clé absente d'une liste non vide, liste à
+un seul élément (elle devient vide).
+
+**Tests.**  Dans scenario_lca.adb : suppression en tête (Supprimer_Iteratif
+de "un"), en queue et au milieu, suppression d'une clé absente sur une
+liste vide et sur une liste non vide (dont une clé déjà supprimée), avec à
+chaque fois des pragma Assert sur Taille et Cle_Presente.  Le programme
+tester_lca.adb fourni teste en plus la suppression de chacun des quatre
+éléments d'une liste de quatre éléments.  Chaque exécution est contrôlée
+avec valgrind.
+
+
+3. Avez-vous utilisé des notions non vues en cours et non pratiquées
+dans les TP encadrés ?  Si oui, lesquelles et pourquoi ?
+
+Non.  Les seules constructions qui ne figurent pas directement dans le
+cours sont reprises des fichiers fournis : la fonction `"+"` qui renomme
+To_Unbounded_String (comme dans tester_lca.adb) pour écrire les clés plus
+simplement dans les scénarios, et `pragma Unreferenced` pour les paramètres
+non utilisés des traitements passés à Faire_Pour_Chaque, afin de ne pas
+avoir d'avertissement à la compilation.
